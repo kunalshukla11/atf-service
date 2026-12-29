@@ -13,4 +13,4 @@ Both requests return `hello` from a PostgreSQL query. Next.js is at http://local
 
 To run Spring directly against a local PostgreSQL instance, export its `POSTGRES_USER` and `POSTGRES_PASSWORD`, then use `mvn spring-boot:run`. The default JDBC target is `localhost:5432/postgres`. Set `DB_PORT=5433` if using the ATF Compose database from the host. Spring creates the local `atf` schema before Liquibase runs, using the same startup pattern as MJW.
 
-On OCI, run `docker compose -f docker-compose-oci-apps.yml up -d` with the existing DB VM settings supplied from the VM environment. See the [deployment runbook](docs/oci-phase-one.md) for schema setup, Caddy bindings, and verification.
+On OCI, run `docker compose --env-file "$HOME/.env" -f docker-compose-oci-apps.yml up -d` with the existing DB VM settings supplied from the VM environment. See the [deployment runbook](docs/oci-phase-one.md) for schema setup, Caddy bindings, and verification.

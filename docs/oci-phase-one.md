@@ -24,25 +24,41 @@ MJW's JDBC configuration uses `postgres` on port 5432. Checked-in Terraform give
    \password atf_runtime
    ```
 
-2. Use MJW's Terraform/cloud-init environment injection pattern for the ATF OCI release. The expected values are in `atf-service/.env.oci.example`. Inject `ATF_DB_HOST` alongside the existing MJW settings, and scope ATF's `POSTGRES_USER` and `POSTGRES_PASSWORD` to its own Compose invocation. For example, supply them in an ATF-only environment file via `--env-file /path/to/atf.env`. Keep both app environments separate so MJW retains its own credentials. Generate the independent ATF JWT signing key with `openssl rand -base64 32`. Keep environment files private. The current VM's provisioning is reviewed separately from the app deployment.
+2. Add the ATF keys from `.env.oci.example` to the existing Terraform-generated `/home/ubuntu/.env`. Leave the MJW values in place. OCI Compose maps `ATF_POSTGRES_USER` and `ATF_POSTGRES_PASSWORD` to Spring's standard PostgreSQL environment variables. Generate the ATF JWT signing key with `openssl rand -base64 32`.
 3. Set `ATF_BIND_IP` to the ATF secondary private IP assigned to the VM. Arrange for a second OCI public IPv4 address mapped to it. Both ATF DNS A records use the second public address.
+
+## Environment on the existing VM and future provisioning
+
+On the existing app VM, edit the shared environment file and add the ATF entries from the repo template:
+
+```sh
+cd ~/atf-service
+${EDITOR:-vi} "$HOME/.env"
+docker-compose --env-file "$HOME/.env" -f docker-compose-oci-apps.yml config --quiet
+```
+
+Set `ATF_BIND_IP` to ATF's secondary **private** IPv4 address as shown by `ip -br -4 address`. Compose uses it as the host-side bind address for Caddy's TCP ports 80 and 443. OCI maps the reserved public IP to that address. Keep MJW Caddy bound to the VM's primary private address before starting ATF Caddy. Use the same `--env-file "$HOME/.env"` option on the Compose commands below if those variables are not already exported.
+
+For future VM provisioning, apply [the review patch](../infra/mjw-oci-infra/atf-cloud-init.patch) from the MJW infrastructure checkout. It adds optional `atf_environment` tfvars and appends ATF keys to `/home/ubuntu/.env` on first boot. The fields are `bind_ip`, `db_host`, `postgres_user`, `postgres_password`, and `jwt_secret`. The file is owned by `ubuntu` with mode 0600.
+
+The patch handles environment injection. Provision the secondary IP, public mapping and guest IP configuration separately. Cloud-init first-boot scripts do not backfill the existing VM's shared environment file. Review the Terraform plan for changes to instance metadata or replacement before applying. Terraform state and OCI instance user data can contain the supplied credentials and must be restricted accordingly.
 
 ## OCI staging and ingress cutover
 
 From `atf-service`, with the ATF OCI environment loaded:
 
 ```sh
-docker compose -f docker-compose-oci-apps.yml config --quiet
-docker compose -f docker-compose-oci-apps.yml build atf_service
-docker compose -f docker-compose-oci-apps.yml build atf_app
-docker compose -f docker-compose-oci-apps.yml up -d --wait atf_app atf_service
-docker compose -f docker-compose-oci-apps.yml exec -T atf_service \
+docker compose --env-file "$HOME/.env" -f docker-compose-oci-apps.yml config --quiet
+docker compose --env-file "$HOME/.env" -f docker-compose-oci-apps.yml build atf_service
+docker compose --env-file "$HOME/.env" -f docker-compose-oci-apps.yml build atf_app
+docker compose --env-file "$HOME/.env" -f docker-compose-oci-apps.yml up -d --wait atf_app atf_service
+docker compose --env-file "$HOME/.env" -f docker-compose-oci-apps.yml exec -T atf_service \
   curl -fsS http://127.0.0.1:8080/api/test
-docker compose -f docker-compose-oci-apps.yml run --rm --no-deps caddy \
+docker compose --env-file "$HOME/.env" -f docker-compose-oci-apps.yml run --rm --no-deps caddy \
   caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 ```
 
-During the approved maintenance window, change MJW Caddy's published ports to bind only its primary private IP. Recreate only MJW Caddy using its existing Compose invocation and `up -d --no-deps caddy`. Verify both MJW hostnames. Start ATF Caddy with `docker compose -f docker-compose-oci-apps.yml up -d caddy`.
+During the approved maintenance window, change MJW Caddy's published ports to bind only its primary private IP. Recreate only MJW Caddy using its existing Compose invocation and `up -d --no-deps caddy`. Verify both MJW hostnames. Start ATF Caddy with `docker compose --env-file "$HOME/.env" -f docker-compose-oci-apps.yml up -d caddy`.
 
 ```sh
 curl -fsS https://aimtofit.com/api/test
