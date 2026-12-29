@@ -10,11 +10,10 @@
    }
 --- /dev/null
 +++ b/atf-environment.tf
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,36 @@
 +variable "atf_environment" {
 +  description = "ATF Compose environment for initial app VM provisioning"
 +  type = object({
-+    bind_ip           = string
 +    db_host           = string
 +    postgres_user     = string
 +    postgres_password = string
@@ -34,7 +33,6 @@
 +
 +locals {
 +  atf_env_values = var.atf_environment == null ? {} : {
-+    ATF_BIND_IP           = var.atf_environment.bind_ip
 +    ATF_DB_HOST           = var.atf_environment.db_host
 +    ATF_POSTGRES_USER     = var.atf_environment.postgres_user
 +    ATF_POSTGRES_PASSWORD = var.atf_environment.postgres_password

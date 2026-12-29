@@ -1,0 +1,32 @@
+name: shared-ingress
+services:
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2}
+    container_name: shared_caddy_container
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - mjw_network
+      - atf_network
+
+networks:
+  mjw_network:
+    external: true
+    name: ${MJW_DOCKER_NETWORK:?set the existing MJW bridge name}
+  atf_network:
+    external: true
+    name: atf_atf_network
+
+volumes:
+  caddy_data:
+    external: true
+    name: ${MJW_CADDY_DATA:?set the existing MJW Caddy data volume}
+  caddy_config:
+    external: true
+    name: ${MJW_CADDY_CONFIG:?set the existing MJW Caddy config volume}
