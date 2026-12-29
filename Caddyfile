@@ -1,0 +1,20 @@
+aimtofit.com {
+	handle /api/* {
+		reverse_proxy atf-service:8080
+	}
+
+	handle {
+		reverse_proxy atf_app:3000
+	}
+}
+
+aimtofit-service.com {
+	@probe path /actuator/health /api/test
+	handle @probe {
+		reverse_proxy atf-service:8080
+	}
+
+	handle {
+		respond 404
+	}
+}

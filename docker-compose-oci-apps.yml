@@ -1,0 +1,77 @@
+name: atf
+services:
+  atf_service:
+    image: atf_service:1.0.0
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: atf_service_container
+    mem_limit: 768m
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: oci
+      DB_HOST: ${ATF_DB_HOST:?set the existing PostgreSQL private host}
+      POSTGRES_USER: ${POSTGRES_USER:?set the ATF PostgreSQL runtime user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set the ATF PostgreSQL runtime password}
+      ATF_JWT_SECRET: ${ATF_JWT_SECRET:?set a base64-encoded ATF JWT signing key}
+      ATF_REGISTRATION_ENABLED: ${ATF_REGISTRATION_ENABLED:-false}
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=50"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    networks:
+      atf_network:
+        aliases:
+          - atf-service
+
+  atf_app:
+    image: atf_app:1.0.0
+    build:
+      context: ../atf-app
+      dockerfile: Dockerfile
+    container_name: atf_app_container
+    mem_limit: 1g
+    restart: unless-stopped
+    depends_on:
+      atf_service:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=640"
+      ATF_SERVICE_URL: http://atf-service:8080
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/test').then(async r => process.exit(r.ok && await r.text() === 'hello' ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 7s
+      retries: 6
+    networks:
+      - atf_network
+
+  caddy:
+    image: caddy:2
+    mem_limit: 128m
+    restart: unless-stopped
+    container_name: atf_caddy_container
+    depends_on:
+      atf_service:
+        condition: service_healthy
+    ports:
+      - "${ATF_BIND_IP:?set the ATF secondary private IP}:80:80"
+      - "${ATF_BIND_IP:?set the ATF secondary private IP}:443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - atf_network
+
+networks:
+  atf_network:
+    driver: bridge
+
+volumes:
+  caddy_data:
+  caddy_config:

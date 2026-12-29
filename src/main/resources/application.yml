@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: atf-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/postgres${DB_JDBC_OPTIONS:}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+  liquibase:
+    default-schema: atf
+    liquibase-schema: atf
+    change-log: classpath:db/changelog/master.sql
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

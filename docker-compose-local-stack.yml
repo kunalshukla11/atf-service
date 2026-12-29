@@ -1,0 +1,72 @@
+name: atf-local
+services:
+  atf_db:
+    image: postgres:17
+    container_name: atf_db_local_container
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - atf_network
+
+  atf_service:
+    image: atf_service:1.0.0
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: atf_service_local_container
+    environment:
+      DB_HOST: atf_db
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:8081:8080"
+    depends_on:
+      atf_db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      atf_network:
+        aliases:
+          - atf-service
+
+  atf_app:
+    image: atf_app:1.0.0
+    build:
+      context: ../atf-app
+      dockerfile: Dockerfile
+    container_name: atf_app_local_container
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      atf_service:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      ATF_SERVICE_URL: http://atf-service:8080
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/test').then(async r => process.exit(r.ok && await r.text() === 'hello' ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 7s
+      retries: 6
+    networks:
+      - atf_network
+
+networks:
+  atf_network: {}
+
+volumes:
+  postgres-data:
