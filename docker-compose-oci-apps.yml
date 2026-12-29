@@ -54,4 +54,4 @@ services:
 networks:
   atf_network:
     external: true
-    name: atf_atf_network
+    name: oci_ingress
