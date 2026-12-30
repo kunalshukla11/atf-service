@@ -11,8 +11,8 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: oci
       DB_HOST: ${ATF_DB_HOST:?set the existing PostgreSQL private host}
-      POSTGRES_USER: ${ATF_POSTGRES_USER:?set the ATF PostgreSQL runtime user}
-      POSTGRES_PASSWORD: ${ATF_POSTGRES_PASSWORD:?set the ATF PostgreSQL runtime password}
+      POSTGRES_USER: ${ATF_POSTGRES_USER:?set the shared PostgreSQL user}
+      POSTGRES_PASSWORD: ${ATF_POSTGRES_PASSWORD:?set the shared PostgreSQL password}
       ATF_JWT_SECRET: ${ATF_JWT_SECRET:?set a base64-encoded ATF JWT signing key}
       ATF_REGISTRATION_ENABLED: ${ATF_REGISTRATION_ENABLED:-false}
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=50"

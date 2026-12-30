@@ -8,8 +8,8 @@ spring:
     hikari:
       maximum-pool-size: 5
   liquibase:
-    default-schema: atf
-    liquibase-schema: atf
+    default-schema: atf_service
+    liquibase-schema: atf_service
     change-log: classpath:db/changelog/master.sql
 management:
   endpoints:

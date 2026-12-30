@@ -68,7 +68,7 @@ class AuthController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
         int rows = jdbc.sql("""
-                INSERT INTO atf.account (email, password_hash) VALUES (:email, :password)
+                INSERT INTO atf_service.account (email, password_hash) VALUES (:email, :password)
                 ON CONFLICT (email) DO NOTHING
                 """)
                 .param("email", credentials.normalizedEmail())
@@ -84,7 +84,7 @@ class AuthController {
     ResponseEntity<Void> login(@Valid @RequestBody Credentials credentials) {
         validatePassword(credentials.password());
         String email = credentials.normalizedEmail();
-        var hash = jdbc.sql("SELECT password_hash FROM atf.account WHERE email = :email")
+        var hash = jdbc.sql("SELECT password_hash FROM atf_service.account WHERE email = :email")
                 .param("email", email).query(String.class).optional();
         if (!passwords.matches(credentials.password(), hash.orElse(dummyHash)) || hash.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);

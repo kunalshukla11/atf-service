@@ -12,19 +12,18 @@ ATF's OCI runtime limits are 1 GiB for Next.js and 768 MiB for Spring. Shared Ca
 
 MJW's JDBC configuration uses `postgres` on port 5432. Checked-in Terraform gives the DB VM the private address `10.0.0.110`. Verify the live host and backup coverage. Review DB ingress and privileges inherited from PUBLIC before provisioning ATF access.
 
-1. Connect to the existing database as its administrator with `psql -X -v ON_ERROR_STOP=1 --dbname postgres`. Run this one-time setup and enter the ATF role password when prompted. Spring and Liquibase use that role, matching MJW’s credential flow.
+ATF uses the same database login as MJW. On startup it creates `atf_service` if absent, before Liquibase applies migrations. The connecting role owns the new schema.
+
+   For an existing installation that has already applied ATF changeset 001 in the old `atf` schema, stop ATF before upgrading. If `atf_service` is absent, rename the existing schema and let Liquibase refresh the checksum for the schema-name edit. This preserves account data and migration history. Run as the schema and table owner:
 
    ```sql
    BEGIN;
-   CREATE ROLE atf_runtime LOGIN;
-   GRANT CONNECT ON DATABASE postgres TO atf_runtime;
-   CREATE SCHEMA atf AUTHORIZATION atf_runtime;
-   REVOKE ALL ON SCHEMA atf FROM PUBLIC;
+   ALTER SCHEMA atf RENAME TO atf_service;
+   UPDATE atf_service.databasechangelog SET md5sum = NULL WHERE id = '001' AND author = 'atf';
    COMMIT;
-   \password atf_runtime
    ```
 
-2. Add the ATF keys from `.env.oci.example` to the existing Terraform-generated `/home/ubuntu/.env`. Leave the MJW values in place. OCI Compose maps `ATF_POSTGRES_USER` and `ATF_POSTGRES_PASSWORD` to Spring's standard PostgreSQL environment variables. Generate the ATF JWT signing key with `openssl rand -base64 32`.
+OCI Compose reads `ATF_DB_HOST`, `ATF_POSTGRES_USER`, and `ATF_POSTGRES_PASSWORD` entries from the shared environment. Generate the ATF JWT signing key with `openssl rand -base64 32`.
 
 ## Environment on the existing VM and future provisioning
 
@@ -37,9 +36,9 @@ docker-compose --env-file "$HOME/.env" -f docker-compose-oci-apps.yml config --q
 ```
 
 
-For future VM provisioning, apply [the review patch](../infra/mjw-oci-infra/atf-cloud-init.patch) from the MJW infrastructure checkout. It adds optional `atf_environment` tfvars and appends ATF keys to `/home/ubuntu/.env` on first boot. The fields are `db_host`, `postgres_user`, `postgres_password`, and `jwt_secret`. The file is owned by `ubuntu` with mode 0600.
+For future app VMs, set `atf_environment` in the `mjw-oci-infra` Terraform inputs with `db_host`, `postgres_user`, `postgres_password`, and `jwt_secret`. Cloud-init writes those values to the shared environment file on first boot with owner `ubuntu` and mode 0600.
 
-The patch handles environment injection. Both ATF hostnames use the existing public IP for MJW. Cloud-init first-boot scripts do not backfill the existing VM's shared environment file. Review the Terraform plan for changes to instance metadata or replacement before applying. Terraform state and OCI instance user data can contain the supplied credentials and must be restricted accordingly.
+Both ATF hostnames use the existing public IP for MJW. Cloud-init first-boot scripts do not backfill the existing VM's shared environment file. Review the Terraform plan for changes to instance metadata or replacement before applying. Terraform state and OCI instance user data can contain the supplied credentials and must be restricted accordingly.
 
 ## Checkpoints
 
